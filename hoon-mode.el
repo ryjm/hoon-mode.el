@@ -70,6 +70,32 @@
     st)
   "Syntax table for `hoon-mode'.")
 
+(defvar hoon-mode-map
+  (let ((map (make-sparse-keymap)))
+    map))
+(rx-define gap (and space (one-or-more space)))
+(rx-define identifier (one-or-more (or "." lower digit "-" "+" "<" ">")))
+(rx-define mold (and lower (zero-or-more (or lower digit "-"))))
+(rx-define wing (or "*"
+                    "?"
+                    "^"
+                    (and "@" (zero-or-more word))
+                    (and (opt "$-")
+                         "("
+                         (one-or-more
+                          (or (or alphanumeric "(" ")" "*" "?" "@" "-" ":"
+                                  "^" "_")
+                              ;; Spaces must be single.
+                              (and space (or alphanumeric "(" ")" "*" "?"
+                                             "@" "-" ":" "^" "_"))))
+                         ")")
+                    (and lower (one-or-more (or lower digit "-" ":" "^")))
+                    "$-"
+                    ))
+(rx-define arm (and (group "+" (or "+" "-" "$" "*")) gap
+                    (group (or "$" identifier))))
+(rx-define arm-comment (and (zero-or-more gap) "::" (zero-or-more gap) "+"))
+
 (eval-and-compile
   (defconst hoon-rx-constituents
     `((gap . ,(rx (and space (one-or-more space))))
@@ -102,14 +128,26 @@
             ((cdr regexps)
              (rx-to-string `(and ,@regexps) t))
             (t
-             (rx-to-string (car regexps) t))))))
+             (rx-to-string (car regexps) t)))))
 
+  (defmacro hoon-rx-imenu (&rest regexps)
+    "Hoon mode specialized rx macro."
+    (let ((rx-constituents (append hoon-rx-constituents rx-constituents)))
+      (cond ((null regexps)
+             (error "No regexp"))
+            ((cdr regexps)
+             `(and ,@regexps))
+            (t
+             (car regexps))))))
 
+(defconst hoon-arm-rx
+  (hoon-rx-imenu (rx (and (group "+" (or "+" "-" "$" "*")) gap
+                          (group (or "$" identifier))))))
 
 (defconst hoon-font-lock-arm-declarations-rx
   (hoon-rx (and (group "+" (or "+" "-" "$" "*")) gap
                 (group (or "$" identifier))))
-  "Regexp of declarations.")
+  "Regexp of declarations")
 
 
 (defconst hoon-font-lock-face-mold-old-rx
@@ -282,10 +320,10 @@ be highlighted as runes.")
     (,hoon-font-lock-numbers-rx . font-lock-constant-face)
     (,hoon-font-lock-todos-rx . font-lock-warning-face))
   "Keyword highlighting specification for `hoon-mode'.")
-
-(defvar hoon-imenu-generic-expression ".*")
-
-(defvar hoon-outline-regexp ":::")
+(setq hoon-imenu-generic-expression `(("Arms" ,(rx-to-string 'arm) 2)
+                                      ("Section" "^::    *[+]+\\([^
+]+\\)" 1)))
+(defvar hoon-outline-regexp ,(rx-to-string 'arm-comment))
 
 ;;;###autoload
 (define-derived-mode hoon-mode prog-mode "Hoon"
