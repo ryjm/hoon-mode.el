@@ -295,7 +295,7 @@ be highlighted as runes.")
      (1 font-lock-variable-name-face))
     (,hoon-font-lock-tisfas-rx           ;; =/  wing=@t
      (1 font-lock-variable-name-face
-     (2 font-lock-type-face nil t)))
+        (2 font-lock-type-face nil t)))
     (,hoon-font-lock-tis-wing-rx         ;; (=. =?)  wing
      (1 font-lock-variable-name-face))
     (,hoon-font-lock-tisket-rx           ;; =^  wing=@t  wing
@@ -320,10 +320,10 @@ be highlighted as runes.")
     (,hoon-font-lock-numbers-rx . font-lock-constant-face)
     (,hoon-font-lock-todos-rx . font-lock-warning-face))
   "Keyword highlighting specification for `hoon-mode'.")
-(setq hoon-imenu-generic-expression `(("Arms" ,(rx-to-string 'arm) 2)
-                                      ("Section" "^::    *[+]+\\([^
-]+\\)" 1)))
-(defvar hoon-outline-regexp ,(rx-to-string 'arm-comment))
+;; (setq hoon-imenu-generic-expression `(("Arms" ,(rx-to-string 'arm) 2)
+;;                                       ("Section" "^::    *[+]+\\([^
+;; ]+\\)" 1)))
+(defvar hoon-outline-regexp (rx-to-string 'arm-comment))
 
 ;;;###autoload
 (define-derived-mode hoon-mode prog-mode "Hoon"
@@ -339,8 +339,8 @@ be highlighted as runes.")
   (set (make-local-variable 'indent-tabs-mode) nil) ;; tabs zutiefst verboten
   (set (make-local-variable 'indent-line-function) 'indent-relative)
   (set (make-local-variable 'fill-paragraph-function) 'hoon-fill-paragraph)
-  (set (make-local-variable 'imenu-generic-expression)
-       hoon-imenu-generic-expression)
+  ;; (set (make-local-variable 'imenu-generic-expression)
+  ;;      hoon-imenu-generic-expression)
   (set (make-local-variable 'outline-regexp) hoon-outline-regexp)
 
   ;; Hoon files shouldn't have empty lines, but emacs expects them for
@@ -449,8 +449,8 @@ user to interact with a running ship from Earth."
   (interactive)
   (shell-command
    (concat hoon-herb-path " " hoon-herb-args " "
-	       (shell-quote-argument (buffer-substring (region-beginning) (region-end)))
-	       " &")))
+	   (shell-quote-argument (buffer-substring (region-beginning) (region-end)))
+	   " &")))
 
 (defun hoon-eval-buffer-in-herb ()
   "Herb is a Python commandline tool built using nix.
@@ -460,8 +460,8 @@ user to interact with a running ship from Earth."
   (interactive)
   (shell-command
    (concat hoon-herb-path " " hoon-herb-args " "
-	       (shell-quote-argument (buffer-substring-no-properties (point-min) (point-max)))
-	       " &")))
+	   (shell-quote-argument (buffer-substring-no-properties (point-min) (point-max)))
+	   " &")))
 
 ;;; Eldoc support
 
@@ -476,7 +476,11 @@ user to interact with a running ship from Earth."
   (json-read-file
    (expand-file-name
     "hoon-dictionary.json"
-    (file-name-directory load-file-name))))
+    ;;; use (buffer-file-name) to get the current file's path
+    ;;; if load-file-name is nil
+    (file-name-directory
+     (or load-file-name (buffer-file-name)))
+    )))
 
 (defun hoon-rune-p (rune vector)
   "Predicate to check if RUNE is present in VECTOR."
