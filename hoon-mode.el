@@ -402,44 +402,55 @@ to long form syntax, but that would take parsing.)"
   :type 'string)
 
 (defcustom hoon-lsp-enable nil
-  "Enable hoon-language-server support.
-NOTE: requires `lsp-mode' and hoon-language-server to be installed."
+  "Enable `hoon-lsp' support for `hoon-mode'.
+NOTE: requires `lsp-mode' and the `hoon-lsp' binary."
   :group 'hoon
   :type 'boolean)
 
-(defcustom hoon-lsp-port "8080"
-  "Port for language server."
+(defcustom hoon-lsp-server-command '("hoon-lsp")
+  "Command used to launch `hoon-lsp'.
+Set this to an absolute binary path when needed."
   :group 'hoon
-  :type 'string)
-(defcustom hoon-lsp-code "miswyt-palnet-palnet-palnet"
-  "+code for planet running language-server."
-  :group 'hoon
-  :type 'string)
-(defcustom hoon-lsp-planet "sampel-palnet"
-  "Planet name running language-server."
-  :group 'hoon
-  :type 'string)
+  :type '(choice string (repeat string)))
 
-(defcustom hoon-lsp-delay "0"
-  "Delay for language server."
+(defcustom hoon-lsp-initialization-options
+  '(:hoonLsp
+    (:analysisMode "combined"
+     :compiler (:enabled t
+                :hoverTypesEnabled t
+                :vetMode "fast"
+                :timeoutMs 1000000)))
+  "Initialization options sent to `hoon-lsp'.
+Set this to nil to send no custom options."
   :group 'hoon
-  :type 'string)
+  :type '(choice (const :tag "None" nil) sexp))
 
-(eval-after-load "lsp-mode"
-  (if hoon-lsp-enable
-      '(progn
-         (add-to-list 'lsp-language-id-configuration '(hoon-mode . "hoon"))
-         (lsp-register-client
-          (make-lsp-client :new-connection
-                           (lsp-stdio-connection `("hoon-language-server"
-                                                   ,(concat "-p=" hoon-lsp-port)
-                                                   ,(concat "-s=" hoon-lsp-planet)
-                                                   ,(concat "-c=" hoon-lsp-code)
-                                                   ,(concat "-d=" hoon-lsp-delay)))
-                           :major-modes '(hoon-mode)
-                           :server-id 'hoon-ls))
-         (add-hook 'hoon-mode-hook #'lsp))
-    '()))
+(defun hoon--lsp-command ()
+  "Return the `hoon-lsp' command in a shape lsp-mode can execute."
+  (if (stringp hoon-lsp-server-command)
+      (list hoon-lsp-server-command)
+    hoon-lsp-server-command))
+
+(defun hoon--lsp-register-client ()
+  "Register the Hoon LSP client when `hoon-lsp-enable' is set."
+  (when hoon-lsp-enable
+    (add-to-list 'lsp-language-id-configuration '(hoon-mode . "hoon"))
+    (add-to-list 'lsp-language-id-configuration '(hoon-ts-mode . "hoon"))
+    (unless (and (boundp 'lsp-clients)
+                 (gethash 'hoon-lsp lsp-clients))
+      (lsp-register-client
+       (make-lsp-client
+        :new-connection (lsp-stdio-connection #'hoon--lsp-command)
+        :major-modes '(hoon-mode hoon-ts-mode)
+        :server-id 'hoon-lsp
+        :initialization-options
+        (lambda ()
+          hoon-lsp-initialization-options))))
+    (add-hook 'hoon-mode-hook #'lsp-deferred)
+    (add-hook 'hoon-ts-mode-hook #'lsp-deferred)))
+
+(with-eval-after-load 'lsp-mode
+  (hoon--lsp-register-client))
 
 (defun hoon-eval-region-in-herb ()
   "Herb is a Python commandline tool built using nix.
